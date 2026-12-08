@@ -1,0 +1,33 @@
+---
+import BlogLayout from '@/layouts/BlogLayout.astro';
+import { SITE } from '@/config/site';
+---
+
+<BlogLayout title="关于" description={`关于 ${SITE.author.name} 与 ${SITE.title}`}>
+  <article class="rounded-2xl border border-slate-200/80 bg-white p-6 sm:p-8 shadow-2xs dark:border-slate-800/80 dark:bg-slate-900/70">
+    <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">关于</h1>
+
+    <div class="article-prose mt-6">
+      <blockquote>
+        <p>{SITE.description}</p>
+      </blockquote>
+
+      <h2>关于我</h2>
+      <p>
+        你好，我是 <strong>{SITE.author.name}</strong>。这里是我的个人技术笔记与生活随笔空间，主要记录
+        Kubernetes、Docker、MySQL 等后端与云原生实践，也偶尔记下一点旅途与梦境。
+      </p>
+
+      <h2>关于本站</h2>
+      <p>
+        本站此前基于 GitBook / HonKit 维护，现已重构为 <strong>Astro + Tailwind CSS + TypeScript</strong>
+        静态站点，专注清晰的中文阅读体验：三栏信息架构、受控阅读行宽、页内目录定位、深浅护眼模式与本地离线全文检索。
+      </p>
+      <ul>
+        <li>托管与域名：GitHub Pages + <code>missf.top</code></li>
+        <li>自动化部署：通过 GitHub Actions 在推送 <code>main</code> 分支时自动构建发布</li>
+        <li>源码与仓库：<a href={SITE.author.repo} target="_blank" rel="noopener noreferrer">{SITE.author.repo}</a></li>
+      </ul>
+    </div>
+  </article>
+</BlogLayout>

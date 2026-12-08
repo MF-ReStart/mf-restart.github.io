@@ -1,0 +1,110 @@
+---
+import type { MarkdownHeading } from 'astro';
+import { SITE } from '@/config/site';
+import {
+  getCategories,
+  getPublishedPosts,
+  getSeriesList,
+  getSiteStats,
+} from '@/utils/posts';
+import Header from '@/components/Header.astro';
+import LeftSidebar from '@/components/LeftSidebar.astro';
+import RightSidebar from '@/components/RightSidebar.astro';
+import SearchModal from '@/components/SearchModal.astro';
+import '@/styles/global.css';
+
+interface Props {
+  title?: string;
+  description?: string;
+  headings?: MarkdownHeading[];
+  activeCategory?: string;
+  activeSeries?: string;
+  activePostId?: string;
+}
+
+const {
+  title,
+  description = SITE.description,
+  headings = [],
+  activeCategory,
+  activeSeries,
+  activePostId,
+} = Astro.props;
+
+const pageTitle = title ? `${title} · ${SITE.title}` : SITE.title;
+const canonicalUrl = new URL(Astro.url.pathname, SITE.url);
+
+const posts = await getPublishedPosts();
+const categories = getCategories(posts);
+const seriesList = getSeriesList(posts);
+const stats = getSiteStats(posts);
+---
+
+<!doctype html>
+<html lang={SITE.lang}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content={description} />
+    <meta name="author" content={SITE.author.name} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="canonical" href={canonicalUrl} />
+    <link rel="alternate" type="application/rss+xml" title={SITE.title} href="/rss.xml" />
+    <title>{pageTitle}</title>
+    <!-- 首屏防主题闪烁 -->
+    <script is:inline>
+      (() => {
+        const stored = localStorage.getItem('theme');
+        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (stored === 'dark' || (!stored && prefersDark)) {
+          document.documentElement.classList.add('dark');
+        }
+      })();
+    </script>
+  </head>
+  <body class="min-h-screen flex flex-col">
+    <Header currentPath={Astro.url.pathname} />
+
+    <!-- 三栏科学阅读布局容器 -->
+    <div class="mx-auto w-full max-w-[1380px] flex-1 px-4 py-6 sm:px-6 lg:py-8">
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-[248px_minmax(0,1fr)] xl:grid-cols-[248px_minmax(0,1fr)_248px] xl:gap-7">
+        <!-- 左侧栏：个人介绍 / 专题 / 分类 -->
+        <div class="order-2 lg:order-1">
+          <div class="lg:sticky lg:top-22">
+            <LeftSidebar
+              categories={categories}
+              seriesList={seriesList}
+              activeCategory={activeCategory}
+              activeSeries={activeSeries}
+              activePostId={activePostId}
+            />
+          </div>
+        </div>
+
+        <!-- 中间栏：主内容区（受控阅读行宽） -->
+        <main class="order-1 min-w-0 lg:order-2">
+          <slot />
+        </main>
+
+        <!-- 右侧栏：目录 TOC + 站点统计 -->
+        <div class="order-3">
+          <div class="xl:sticky xl:top-22">
+            <RightSidebar stats={stats} headings={headings} recentPosts={posts} />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="mt-8 border-t border-slate-200/80 bg-white/70 py-6 text-center text-xs text-slate-500 dark:border-slate-800/80 dark:bg-slate-950/70 dark:text-slate-400">
+      <div class="mx-auto max-w-[1380px] px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+        <p>© {new Date().getFullYear()} {SITE.author.name} · {SITE.title}</p>
+        <p>
+          Powered by <a href="https://astro.build" target="_blank" rel="noopener noreferrer" class="hover:text-sky-600 dark:hover:text-sky-400">Astro</a>
+          &amp; GitHub Pages
+        </p>
+      </div>
+    </footer>
+
+    <SearchModal />
+  </body>
+</html>

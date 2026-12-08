@@ -1,0 +1,55 @@
+---
+import BlogLayout from '@/layouts/BlogLayout.astro';
+import {
+  formatDate,
+  getArchiveGroups,
+  getPostUrl,
+  getPublishedPosts,
+} from '@/utils/posts';
+
+const posts = await getPublishedPosts();
+const groups = getArchiveGroups(posts);
+---
+
+<BlogLayout title="归档" description="按时间线浏览全部已发布文章。">
+  <div class="space-y-6">
+    <header class="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs dark:border-slate-800/80 dark:bg-slate-900/70">
+      <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">归档</h1>
+      <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">
+        共记录 {posts.length} 篇文章，按时间线归档。
+      </p>
+    </header>
+
+    {groups.map((group) => (
+      <section class="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs dark:border-slate-800/80 dark:bg-slate-900/70">
+        <div class="mb-4 flex items-baseline justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+          <h2 class="text-xl font-bold text-slate-900 dark:text-slate-100">{group.year}</h2>
+          <span class="text-xs text-slate-400">{group.posts.length} 篇</span>
+        </div>
+        <ul class="space-y-2.5">
+          {group.posts.map((post) => (
+            <li class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 rounded-lg px-2 py-1.5 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50">
+              <div class="flex items-center gap-3 min-w-0">
+                <time
+                  datetime={post.data.pubDate.toISOString()}
+                  class="shrink-0 font-mono text-xs text-slate-400"
+                >
+                  {formatDate(post.data.pubDate).slice(5)}
+                </time>
+                <a
+                  href={getPostUrl(post)}
+                  class="truncate text-sm font-medium text-slate-800 hover:text-sky-600 dark:text-slate-200 dark:hover:text-sky-400"
+                >
+                  {post.data.title}
+                </a>
+              </div>
+              <span class="shrink-0 text-xs text-slate-400 pl-12 sm:pl-0">
+                {post.data.category}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+  </div>
+</BlogLayout>

@@ -1,0 +1,184 @@
+---
+import { Image } from 'astro:assets';
+import avatarImg from '@/assets/avatar.jpg';
+import { SITE } from '@/config/site';
+import {
+  getPostUrl,
+  type CategoryStat,
+  type SeriesWithPosts,
+} from '@/utils/posts';
+
+interface Props {
+  categories: CategoryStat[];
+  seriesList: SeriesWithPosts[];
+  activeCategory?: string;
+  activeSeries?: string;
+  activePostId?: string;
+}
+
+const {
+  categories,
+  seriesList,
+  activeCategory,
+  activeSeries,
+  activePostId,
+} = Astro.props;
+
+const currentSeriesObj = activeSeries
+  ? seriesList.find((s) => s.slug === activeSeries)
+  : undefined;
+---
+
+<aside class="space-y-4">
+  <!-- 个人介绍卡片 -->
+  <section class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs dark:border-slate-800/80 dark:bg-slate-900/70">
+    <div class="flex items-center gap-3.5">
+      <Image
+        src={avatarImg}
+        alt={SITE.author.name}
+        width={96}
+        height={96}
+        class="h-12 w-12 shrink-0 rounded-2xl object-cover ring-1 ring-slate-200/80 shadow-sm dark:ring-slate-700/80"
+      />
+      <div class="min-w-0">
+        <h2 class="truncate text-base font-bold text-slate-900 dark:text-slate-100">
+          {SITE.author.name}
+        </h2>
+        <p class="truncate text-xs text-slate-500 dark:text-slate-400">
+          {SITE.author.role}
+        </p>
+      </div>
+    </div>
+
+    <p class="mt-3.5 text-[13px] leading-relaxed text-slate-600 dark:text-slate-400">
+      {SITE.author.bio}
+    </p>
+
+    <div class="mt-4 flex items-center gap-2 border-t border-slate-100 pt-3.5 dark:border-slate-800">
+      <a
+        href={SITE.author.github}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+      >
+        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12 .5a12 12 0 0 0-3.79 23.39c.6.11.82-.26.82-.58v-2.04c-3.34.73-4.04-1.61-4.04-1.61-.55-1.38-1.33-1.75-1.33-1.75-1.09-.74.08-.73.08-.73 1.2.09 1.84 1.24 1.84 1.24 1.07 1.83 2.81 1.3 3.49 1 .11-.78.42-1.3.76-1.6-2.66-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.13-.3-.54-1.52.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.29-1.55 3.3-1.23 3.3-1.23.66 1.66.25 2.88.12 3.18.77.84 1.24 1.91 1.24 3.22 0 4.61-2.81 5.62-5.49 5.92.43.37.82 1.1.82 2.22v3.29c0 .32.22.7.83.58A12 12 0 0 0 12 .5Z" />
+        </svg>
+        GitHub
+      </a>
+      <a
+        href="/rss.xml"
+        class="inline-flex items-center justify-center gap-1 rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+        title="RSS 订阅"
+      >
+        RSS
+      </a>
+    </div>
+  </section>
+
+  <!-- 若当前在专题文章内，展示当前专题章节导航 -->
+  {currentSeriesObj && activePostId && (
+    <section class="rounded-2xl border border-sky-200/80 bg-white p-4 shadow-2xs dark:border-sky-900/60 dark:bg-slate-900/70">
+      <div class="mb-2.5 flex items-center justify-between">
+        <a
+          href={`/series/${currentSeriesObj.slug}/`}
+          class="text-xs font-semibold uppercase tracking-wider text-sky-600 hover:underline dark:text-sky-400"
+        >
+          {currentSeriesObj.name} 专题目录
+        </a>
+        <span class="text-[11px] text-slate-400">{currentSeriesObj.count} 篇</span>
+      </div>
+      <ol class="thin-scrollbar max-h-72 space-y-1 overflow-y-auto pr-1 text-[13px]">
+        {currentSeriesObj.posts.map((item, idx) => {
+          const isCurrent = item.id === activePostId;
+          return (
+            <li>
+              <a
+                href={getPostUrl(item)}
+                class:list={[
+                  'flex items-start gap-2 rounded-lg px-2.5 py-1.5 leading-snug transition-colors',
+                  isCurrent
+                    ? 'bg-sky-50 font-medium text-sky-700 dark:bg-sky-500/15 dark:text-sky-300'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-slate-200',
+                ]}
+              >
+                <span class="mt-0.5 shrink-0 font-mono text-[11px] text-slate-400">
+                  {String(idx + 1).padStart(2, '0')}
+                </span>
+                <span class="line-clamp-2">{item.data.title}</span>
+              </a>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  )}
+
+  <!-- 分类列表 -->
+  <section class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs dark:border-slate-800/80 dark:bg-slate-900/70">
+    <h3 class="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+      分类
+    </h3>
+    <ul class="space-y-1">
+      {categories.map((cat) => {
+        const active = activeCategory === cat.name;
+        return (
+          <li>
+            <a
+              href={`/categories/${encodeURIComponent(cat.name)}/`}
+              class:list={[
+                'flex items-center justify-between rounded-lg px-2.5 py-1.5 text-sm transition-colors',
+                active
+                  ? 'bg-sky-50 font-medium text-sky-700 dark:bg-sky-500/15 dark:text-sky-300'
+                  : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800/70',
+              ]}
+            >
+              <span class="truncate">{cat.name}</span>
+              <span class="text-xs text-slate-400">{cat.count}</span>
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+  </section>
+
+  <!-- 专题列表 -->
+  <section class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs dark:border-slate-800/80 dark:bg-slate-900/70">
+    <div class="mb-3 flex items-center justify-between">
+      <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+        专题
+      </h3>
+      <a href="/series/" class="text-xs text-sky-600 hover:underline dark:text-sky-400">
+        全部
+      </a>
+    </div>
+    <ul class="space-y-1">
+      {seriesList.map((series) => {
+        const active = activeSeries === series.slug;
+        return (
+          <li>
+            <a
+              href={`/series/${series.slug}/`}
+              class:list={[
+                'flex items-center justify-between rounded-lg px-2.5 py-2 text-sm transition-colors',
+                active
+                  ? 'bg-sky-50 font-medium text-sky-700 dark:bg-sky-500/15 dark:text-sky-300'
+                  : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800/70',
+              ]}
+            >
+              <span class="flex items-center gap-2 truncate">
+                <span class="inline-flex h-5 min-w-[2.4rem] items-center justify-center rounded bg-slate-100 px-1.5 font-mono text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                  {series.badge}
+                </span>
+                <span class="truncate">{series.name}</span>
+              </span>
+              <span class="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                {series.count}
+              </span>
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+  </section>
+</aside>

@@ -1,0 +1,241 @@
+---
+import { render } from 'astro:content';
+import BlogLayout from '@/layouts/BlogLayout.astro';
+import { SERIES_META } from '@/config/site';
+import {
+  formatDate,
+  getPostUrl,
+  getPublishedPosts,
+  getReadingStats,
+  getSeriesList,
+  type BlogPost,
+} from '@/utils/posts';
+
+export async function getStaticPaths() {
+  const posts = await getPublishedPosts();
+  return posts.map((post) => ({
+    params: { slug: post.id },
+    props: { post },
+  }));
+}
+
+interface Props {
+  post: BlogPost;
+}
+
+const { post } = Astro.props;
+const { Content, headings } = await render(post);
+const { words, minutes } = getReadingStats(post.body ?? '');
+
+const allPosts = await getPublishedPosts();
+const seriesMeta = post.data.series ? SERIES_META[post.data.series] : undefined;
+
+// 计算上一篇 / 下一篇（优先同专题顺序，其次按全站时间序）
+let prevPost: BlogPost | undefined;
+let nextPost: BlogPost | undefined;
+let navScopeLabel = '文章';
+
+if (post.data.series) {
+  const seriesObj = getSeriesList(allPosts).find((s) => s.slug === post.data.series);
+  if (seriesObj) {
+    const idx = seriesObj.posts.findIndex((p) => p.id === post.id);
+    if (idx > 0) prevPost = seriesObj.posts[idx - 1];
+    if (idx >= 0 && idx < seriesObj.posts.length - 1) nextPost = seriesObj.posts[idx + 1];
+    navScopeLabel = `${seriesObj.name} 专题`;
+  }
+} else {
+  const idx = allPosts.findIndex((p) => p.id === post.id);
+  if (idx > 0) prevPost = allPosts[idx - 1];
+  if (idx >= 0 && idx < allPosts.length - 1) nextPost = allPosts[idx + 1];
+}
+
+const mobileToc = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
+---
+
+<BlogLayout
+  title={post.data.title}
+  description={post.data.description}
+  headings={headings}
+  activeCategory={post.data.category}
+  activeSeries={post.data.series}
+  activePostId={post.id}
+>
+  <article
+    data-pagefind-body
+    class="rounded-2xl border border-slate-200/80 bg-white px-5 py-6 sm:px-8 sm:py-8 shadow-2xs dark:border-slate-800/80 dark:bg-slate-900/70"
+  >
+    <!-- 顶部面包屑与元信息 -->
+    <header class="border-b border-slate-200/80 pb-6 dark:border-slate-800">
+      <nav class="mb-3 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400" aria-label="面包屑">
+        <a href="/" class="hover:text-sky-600 dark:hover:text-sky-400">主页</a>
+        <span>/</span>
+        <a
+          href={`/categories/${encodeURIComponent(post.data.category)}/`}
+          class="hover:text-sky-600 dark:hover:text-sky-400"
+        >
+          {post.data.category}
+        </a>
+        {seriesMeta && (
+          <>
+            <span>/</span>
+            <a href={`/series/${seriesMeta.slug}/`} class="hover:text-sky-600 dark:hover:text-sky-400">
+              {seriesMeta.name}
+            </a>
+          </>
+        )}
+      </nav>
+
+      <h1
+        data-pagefind-meta="title"
+        class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 leading-snug dark:text-slate-50"
+      >
+        {post.data.title}
+      </h1>
+
+      <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-500 dark:text-slate-400">
+        <span class="inline-flex items-center gap-1.5">
+          <span>发布于</span>
+          <time datetime={post.data.pubDate.toISOString()} class="font-medium text-slate-700 dark:text-slate-300">
+            {formatDate(post.data.pubDate)}
+          </time>
+        </span>
+        {post.data.updatedDate && (
+          <span class="inline-flex items-center gap-1.5">
+            <span>更新于</span>
+            <time datetime={post.data.updatedDate.toISOString()} class="font-medium text-slate-700 dark:text-slate-300">
+              {formatDate(post.data.updatedDate)}
+            </time>
+          </span>
+        )}
+        <span>约 {words} 字</span>
+        <span>预计阅读 {minutes} 分钟</span>
+      </div>
+
+      {post.data.tags.length > 0 && (
+        <div class="mt-3.5 flex flex-wrap gap-1.5">
+          {post.data.tags.map((tag) => (
+            <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+              #{tag}
+            </span>
+          ))}
+        </div>
+      )}
+    </header>
+
+    <!-- 中小屏折叠目录（xl 及以上在右侧栏常驻展示） -->
+    {mobileToc.length > 0 && (
+      <details class="mt-6 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3.5 xl:hidden dark:border-slate-800 dark:bg-slate-800/40">
+        <summary class="cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-300">
+          本文目录（{mobileToc.length} 节）
+        </summary>
+        <ul class="mt-2.5 space-y-1 text-xs">
+          {mobileToc.map((h) => (
+            <li class={h.depth === 3 ? 'pl-4' : ''}>
+              <a
+                href={`#${h.slug}`}
+                class="block py-0.5 text-slate-600 hover:text-sky-600 dark:text-slate-400 dark:hover:text-sky-400"
+              >
+                {h.text}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </details>
+    )}
+
+    <!-- 科学阅读正文容器（控制行宽在约 70ch，保护阅读舒适度） -->
+    <div id="article-content" class="article-prose mx-auto mt-7 max-w-[70ch]">
+      <Content />
+    </div>
+
+    <!-- 底部上下篇导航 -->
+    {(prevPost || nextPost) && (
+      <nav
+        aria-label={`${navScopeLabel}上下篇`}
+        class="mt-12 grid grid-cols-1 gap-3 border-t border-slate-200/80 pt-6 sm:grid-cols-2 dark:border-slate-800"
+        data-pagefind-ignore
+      >
+        {prevPost ? (
+          <a
+            href={getPostUrl(prevPost)}
+            class="group flex flex-col rounded-xl border border-slate-200/80 p-4 transition-colors hover:border-sky-300 hover:bg-sky-50/40 dark:border-slate-800 dark:hover:border-sky-800 dark:hover:bg-sky-950/20"
+          >
+            <span class="text-xs text-slate-400">← 上一篇</span>
+            <span class="mt-1 font-medium text-slate-800 group-hover:text-sky-600 dark:text-slate-200 dark:group-hover:text-sky-400">
+              {prevPost.data.title}
+            </span>
+          </a>
+        ) : (
+          <div />
+        )}
+
+        {nextPost && (
+          <a
+            href={getPostUrl(nextPost)}
+            class="group flex flex-col items-end rounded-xl border border-slate-200/80 p-4 text-right transition-colors hover:border-sky-300 hover:bg-sky-50/40 dark:border-slate-800 dark:hover:border-sky-800 dark:hover:bg-sky-950/20"
+          >
+            <span class="text-xs text-slate-400">下一篇 →</span>
+            <span class="mt-1 font-medium text-slate-800 group-hover:text-sky-600 dark:text-slate-200 dark:group-hover:text-sky-400">
+              {nextPost.data.title}
+            </span>
+          </a>
+        )}
+      </nav>
+    )}
+  </article>
+
+  <!-- 阅读体验增强：代码块语言标识与一键复制 + 表格横向滚动容器 -->
+  <script is:inline>
+    (() => {
+      const container = document.getElementById('article-content');
+      if (!container) return;
+
+      container.querySelectorAll('pre.astro-code').forEach((pre) => {
+        if (pre.parentElement?.classList.contains('code-block-wrapper')) return;
+        const wrapper = document.createElement('div');
+        wrapper.className = 'code-block-wrapper';
+
+        const lang = (pre.getAttribute('data-language') || 'text').toUpperCase();
+        const bar = document.createElement('div');
+        bar.className =
+          'flex items-center justify-between border-b border-slate-200/80 bg-slate-100/80 px-3.5 py-1.5 text-[11px] font-mono text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400';
+
+        const langSpan = document.createElement('span');
+        langSpan.textContent = lang;
+
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.textContent = '复制';
+        copyBtn.className =
+          'rounded px-2 py-0.5 text-[11px] font-sans font-medium text-slate-600 transition-colors hover:bg-slate-200/80 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white';
+        copyBtn.addEventListener('click', async () => {
+          const text = pre.innerText;
+          try {
+            await navigator.clipboard.writeText(text);
+            copyBtn.textContent = '已复制';
+            setTimeout(() => {
+              copyBtn.textContent = '复制';
+            }, 1600);
+          } catch {
+            copyBtn.textContent = '复制失败';
+          }
+        });
+
+        bar.appendChild(langSpan);
+        bar.appendChild(copyBtn);
+
+        pre.parentNode?.insertBefore(wrapper, pre);
+        wrapper.appendChild(bar);
+        wrapper.appendChild(pre);
+      });
+
+      container.querySelectorAll('table').forEach((table) => {
+        if (table.parentElement?.classList.contains('table-wrapper')) return;
+        const wrap = document.createElement('div');
+        wrap.className = 'table-wrapper';
+        table.parentNode?.insertBefore(wrap, table);
+        wrap.appendChild(table);
+      });
+    })();
+  </script>
+</BlogLayout>

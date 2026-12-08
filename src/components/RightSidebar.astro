@@ -1,0 +1,150 @@
+---
+import type { MarkdownHeading } from 'astro';
+import {
+  formatDate,
+  formatWordCount,
+  getPostUrl,
+  type BlogPost,
+  type SiteStats,
+} from '@/utils/posts';
+
+interface Props {
+  stats: SiteStats;
+  headings?: MarkdownHeading[];
+  recentPosts?: BlogPost[];
+}
+
+const { stats, headings = [], recentPosts = [] } = Astro.props;
+
+// 科学阅读目录：仅展示 H2 与 H3，避免层级过深干扰视线
+const tocHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
+---
+
+<aside class="space-y-4">
+  <!-- 页内目录（文章详情页展示） -->
+  {tocHeadings.length > 0 && (
+    <section class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs dark:border-slate-800/80 dark:bg-slate-900/70">
+      <div class="mb-3 flex items-center justify-between">
+        <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          本文目录
+        </h3>
+        <span class="text-[11px] text-slate-400">{tocHeadings.length} 节</span>
+      </div>
+      <nav aria-label="文章目录">
+        <ul id="toc-list" class="thin-scrollbar max-h-[52vh] space-y-1 overflow-y-auto pr-1 text-[13px]">
+          {tocHeadings.map((heading) => (
+            <li>
+              <a
+                href={`#${heading.slug}`}
+                data-toc-link={heading.slug}
+                class:list={[
+                  'toc-link block rounded-md py-1 pr-2 leading-snug text-slate-600 transition-colors hover:text-sky-600 dark:text-slate-400 dark:hover:text-sky-400 border-l-2 border-transparent',
+                  heading.depth === 2 ? 'pl-2.5 font-medium' : 'pl-5 text-[12.5px]',
+                ]}
+              >
+                {heading.text}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </section>
+  )}
+
+  <!-- 站点统计 -->
+  <section class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs dark:border-slate-800/80 dark:bg-slate-900/70">
+    <h3 class="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+      站点统计
+    </h3>
+    <div class="grid grid-cols-2 gap-2.5">
+      <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
+        <div class="text-lg font-bold text-slate-900 dark:text-slate-100">{stats.postCount}</div>
+        <div class="text-[11px] text-slate-500 dark:text-slate-400">文章总数</div>
+      </div>
+      <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
+        <div class="text-lg font-bold text-slate-900 dark:text-slate-100">{stats.seriesCount}</div>
+        <div class="text-[11px] text-slate-500 dark:text-slate-400">技术专题</div>
+      </div>
+      <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
+        <div class="text-lg font-bold text-slate-900 dark:text-slate-100">{stats.categoryCount}</div>
+        <div class="text-[11px] text-slate-500 dark:text-slate-400">内容分类</div>
+      </div>
+      <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
+        <div class="text-base font-bold text-slate-900 dark:text-slate-100">
+          {formatWordCount(stats.totalWords)}
+        </div>
+        <div class="text-[11px] text-slate-500 dark:text-slate-400">累计字数</div>
+      </div>
+    </div>
+    {stats.lastUpdated && (
+      <div class="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+        <span>最近更新</span>
+        <time datetime={stats.lastUpdated.toISOString()}>{formatDate(stats.lastUpdated)}</time>
+      </div>
+    )}
+  </section>
+
+  <!-- 非文章页展示近期更新 -->
+  {tocHeadings.length === 0 && recentPosts.length > 0 && (
+    <section class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs dark:border-slate-800/80 dark:bg-slate-900/70">
+      <h3 class="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+        近期更新
+      </h3>
+      <ul class="space-y-2.5">
+        {recentPosts.slice(0, 5).map((post) => (
+          <li>
+            <a
+              href={getPostUrl(post)}
+              class="group block"
+            >
+              <div class="line-clamp-1 text-[13px] font-medium text-slate-700 transition-colors group-hover:text-sky-600 dark:text-slate-300 dark:group-hover:text-sky-400">
+                {post.data.title}
+              </div>
+              <div class="mt-0.5 text-[11px] text-slate-400">
+                {formatDate(post.data.pubDate)} · {post.data.category}
+              </div>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
+</aside>
+
+{tocHeadings.length > 0 && (
+  <script is:inline>
+    (() => {
+      const tocLinks = Array.from(document.querySelectorAll('[data-toc-link]'));
+      if (!tocLinks.length) return;
+
+      const headings = tocLinks
+        .map((link) => document.getElementById(link.getAttribute('data-toc-link') || ''))
+        .filter(Boolean);
+
+      const setActive = (id) => {
+        tocLinks.forEach((link) => {
+          const matched = link.getAttribute('data-toc-link') === id;
+          link.classList.toggle('border-sky-500', matched);
+          link.classList.toggle('bg-sky-50/80', matched);
+          link.classList.toggle('dark:bg-sky-500/10', matched);
+          link.classList.toggle('text-sky-700', matched);
+          link.classList.toggle('dark:text-sky-300', matched);
+          link.classList.toggle('border-transparent', !matched);
+        });
+      };
+
+      const observer = new IntersectionObserver(
+        (entries) => {
+          const visible = entries.filter((e) => e.isIntersecting);
+          if (visible.length > 0) {
+            setActive(visible[0].target.id);
+          }
+        },
+        { rootMargin: '-88px 0px -70% 0px', threshold: 0.1 }
+      );
+
+      headings.forEach((h) => observer.observe(h));
+      if (headings[0]) setActive(headings[0].id);
+    })();
+  </script>
+)}

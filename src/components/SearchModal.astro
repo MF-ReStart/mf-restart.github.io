@@ -1,0 +1,130 @@
+---
+// Pagefind 本地全文搜索弹窗（构建后自动可用）
+---
+
+<div
+  id="search-modal"
+  class="fixed inset-0 z-50 hidden items-start justify-center bg-slate-950/50 p-4 pt-[12vh] backdrop-blur-xs"
+  role="dialog"
+  aria-modal="true"
+  aria-label="站内搜索"
+>
+  <div class="w-full max-w-xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+    <div class="flex items-center gap-3 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+      <svg class="h-4 w-4 shrink-0 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-3.5-3.5" stroke-linecap="round" />
+      </svg>
+      <input
+        id="search-input"
+        type="search"
+        placeholder="搜索文章标题或正文关键词（支持中英文）..."
+        autocomplete="off"
+        class="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-slate-100"
+      />
+      <button
+        id="close-search-btn"
+        type="button"
+        class="rounded-md border border-slate-200 px-1.5 py-0.5 text-[11px] text-slate-500 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800"
+      >
+        ESC
+      </button>
+    </div>
+
+    <div id="search-results" class="thin-scrollbar max-h-[55vh] overflow-y-auto p-3 text-sm">
+      <p class="py-8 text-center text-xs text-slate-400">
+        输入关键词开始搜索，如：Kubernetes、Ingress、Docker、Storage
+      </p>
+    </div>
+  </div>
+</div>
+
+<script is:inline>
+  (() => {
+    const modal = document.getElementById('search-modal');
+    const openBtn = document.getElementById('open-search-btn');
+    const closeBtn = document.getElementById('close-search-btn');
+    const input = document.getElementById('search-input');
+    const resultsEl = document.getElementById('search-results');
+
+    let pagefind = null;
+    let loadFailed = false;
+
+    async function loadPagefind() {
+      if (pagefind || loadFailed) return;
+      try {
+        pagefind = await import('/pagefind/pagefind.js');
+        await pagefind.init();
+      } catch {
+        loadFailed = true;
+      }
+    }
+
+    function openModal() {
+      modal?.classList.remove('hidden');
+      modal?.classList.add('flex');
+      loadPagefind();
+      setTimeout(() => input?.focus(), 30);
+    }
+
+    function closeModal() {
+      modal?.classList.add('hidden');
+      modal?.classList.remove('flex');
+    }
+
+    openBtn?.addEventListener('click', openModal);
+    closeBtn?.addEventListener('click', closeModal);
+    modal?.addEventListener('click', (e) => {
+      if (e.target === modal) closeModal();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (modal?.classList.contains('hidden')) openModal();
+        else closeModal();
+      } else if (e.key === 'Escape' && !modal?.classList.contains('hidden')) {
+        closeModal();
+      }
+    });
+
+    let timer = null;
+    input?.addEventListener('input', () => {
+      clearTimeout(timer);
+      const query = input.value.trim();
+      if (!query) {
+        resultsEl.innerHTML =
+          '<p class="py-8 text-center text-xs text-slate-400">输入关键词开始搜索，如：Kubernetes、Ingress、Docker、Storage</p>';
+        return;
+      }
+
+      timer = setTimeout(async () => {
+        await loadPagefind();
+        if (loadFailed || !pagefind) {
+          resultsEl.innerHTML =
+            '<p class="py-8 text-center text-xs text-slate-500">本地搜索索引在构建后生成，请运行 <code class="rounded bg-slate-100 px-1 py-0.5 dark:bg-slate-800">npm run build && npm run preview</code> 体验全文检索。</p>';
+          return;
+        }
+
+        const search = await pagefind.search(query);
+        const items = await Promise.all(search.results.slice(0, 10).map((r) => r.data()));
+        if (!items.length) {
+          resultsEl.innerHTML =
+            '<p class="py-8 text-center text-xs text-slate-400">没有找到相关文章，换个关键词试试。</p>';
+          return;
+        }
+
+        resultsEl.innerHTML = items
+          .map(
+            (item) => `
+            <a href="${item.url}" class="block rounded-xl p-3 transition-colors hover:bg-slate-100 dark:hover:bg-slate-800/80">
+              <div class="font-medium text-slate-900 dark:text-slate-100">${item.meta?.title || '未命名文章'}</div>
+              <div class="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">${item.excerpt || ''}</div>
+            </a>
+          `
+          )
+          .join('');
+      }, 150);
+    });
+  })();
+</script>
